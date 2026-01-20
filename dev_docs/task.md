@@ -1,0 +1,26 @@
+# Tasks
+
+- [x] Add Search to "Related Products" Tab <!-- id: 0 -->
+    - [x] Locate ProductModal and Linked Products section <!-- id: 1 -->
+    - [x] Add search input field <!-- id: 2 -->
+    - [x] Verify search logic and ID consistency <!-- id: 3 -->
+    - [x] Create walkthrough <!-- id: 4 -->
+- [/] Professional Category Manager <!-- id: 8 -->
+    - [x] **Smart Search**: Filter tree & Auto-expand <!-- id: 9 -->
+    - [x] **Drag & Drop**: Reorder & Reparenting <!-- id: 10 -->
+    - [x] **Context Menu**: Right-click actions (Edit, Delete, New Sub) <!-- id: 11 -->
+    - [x] **Tree Controls**: Expand/Collapse All <!-- id: 12 -->
+    - [x] **Visual Stats**: "Fullness" indicators <!-- id: 13 -->
+    - [x] **Keyboard Navigation**: Arrow key movement <!-- id: 14 -->
+- [/] Refine Category Manager UI & UX <!-- id: 16 -->
+    - [x] **Visual Hierarchy**: Clearer nesting & distinct levels (fix "blurry" look) <!-- id: 17 -->
+    - [x] **Fullness Indicator**: Redesign to be less intrusive/ugly <!-- id: 18 -->
+    - [x] **Drag & Drop**: Fix lag/stutter and improve drop feedbacks <!-- id: 19 -->
+- [/] Premium UI Overhaul & Bugfix <!-- id: 20 -->
+    - [x] **Stable Layout**: Switch to fixed height modal to prevent "jumping" <!-- id: 21 -->
+    - [x] **Visual Redesign**: Glassmorphism, SVG Icons, Card Rows <!-- id: 22 -->
+    - [x] **Refined DnD**: Better drop target visualization <!-- id: 23 -->
+- [x] Refactor app.js <!-- id: 5 -->
+    - [x] Extract CategoryManager to separate file <!-- id: 15 -->
+    - [ ] Review file for large component separation <!-- id: 6 -->
+    - [x] Manual Verification <!-- id: 7 -->
