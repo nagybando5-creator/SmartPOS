@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="hu">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vevő Kijelző - Gazda Plusz</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                transform: scale(1);
+            }
+
+            50% {
+                transform: scale(1.02);
+            }
+        }
+
+        .item-enter {
+            animation: fadeIn 0.3s ease-out;
+        }
+
+        .total-pulse {
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        /* Custom scrollbar */
+        .custom-scroll::-webkit-scrollbar {
+            width: 12px;
+        }
+
+        .custom-scroll::-webkit-scrollbar-track {
+            background: rgba(30, 41, 59, 0.5);
+            border-radius: 6px;
+        }
+
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.5);
+            border-radius: 6px;
+        }
+
+        .custom-scroll::-webkit-scrollbar-thumb:hover {
+            background: rgba(148, 163, 184, 0.7);
+        }
+    </style>
+</head>
+
+<body
+    class="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white min-h-screen overflow-hidden select-none">
+
+    <!-- Status Indicator (Top Right) -->
+    <div id="connectionStatus"
+        class="absolute top-4 right-4 flex items-center gap-2 bg-slate-800/80 px-3 py-1.5 rounded-full border border-slate-700 z-50">
+        <div class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></div>
+        <span class="text-xs text-slate-400">Csatlakozva</span>
+    </div>
+
+    <!-- Main Container -->
+    <div class="h-screen flex flex-col p-4">
+
+        <!-- Header -->
+        <header class="text-center mb-2 shrink-0">
+            <h1 class="text-3xl font-bold text-emerald-400">🛒 AllinPOS</h1>
+        </header>
+
+        <!-- Content Area -->
+        <div id="content" class="flex-1 flex flex-col justify-center overflow-hidden relative">
+
+            <!-- Welcome Screen (Default) -->
+            <div id="welcomeScreen"
+                class="absolute inset-0 flex flex-col items-center justify-center transition-opacity duration-500">
+                <div class="text-[12rem] mb-10 animate-bounce">👋</div>
+                <h2 class="text-8xl font-black mb-4 tracking-tight">Üdvözöljük!</h2>
+            </div>
+
+            <!-- Thank You Screen (Temporary) -->
+            <div id="thankYouScreen"
+                class="hidden absolute inset-0 flex flex-col items-center justify-center bg-slate-900 z-20">
+                <h2 class="text-7xl font-black mb-4 text-emerald-400 tracking-tight text-center leading-tight">
+                    Köszönjük<br>a vásárlást!</h2>
+                <p class="text-3xl text-slate-400 mt-6">Várjuk vissza!</p>
+            </div>
+
+            <!-- Cart Display (shown when cart has items) -->
+            <div id="cartDisplay" class="hidden absolute inset-0 flex flex-col">
+
+                <!-- Cart Items Grid (now at top) -->
+                <!-- Dynamic grid classes will be applied by JS -->
+                <div id="cartItems" class="grid gap-3 overflow-hidden content-start flex-1">
+                    <!-- Items inserted here -->
+                </div>
+
+                <!-- Totals Section (FIXED AT BOTTOM) -->
+                <div class="fixed bottom-4 left-4 right-4 grid grid-cols-2 gap-4 z-40">
+                    <!-- Exact Total - Modern Cyan/Teal Gradient -->
+                    <div
+                        class="bg-gradient-to-br from-cyan-500/30 via-teal-600/20 to-emerald-700/30 rounded-2xl p-5 border border-cyan-400/40 flex flex-col items-center justify-center shadow-lg shadow-cyan-500/10 backdrop-blur-sm">
+                        <span
+                            class="text-lg font-semibold text-cyan-200/80 tracking-wider uppercase mb-1">Fizetendő</span>
+                        <span id="totalAmountExact" class="text-5xl font-black text-cyan-300 drop-shadow-lg">0 Ft</span>
+                    </div>
+                    <!-- Rounded Total - Modern Purple/Pink Gradient -->
+                    <div
+                        class="bg-gradient-to-br from-purple-500/30 via-fuchsia-600/20 to-pink-700/30 rounded-2xl p-5 border border-purple-400/40 flex flex-col items-center justify-center shadow-lg shadow-purple-500/10 backdrop-blur-sm">
+                        <span
+                            class="text-lg font-semibold text-purple-200/80 tracking-wider uppercase mb-1">Kerekítve</span>
+                        <span id="totalAmountRounded" class="text-5xl font-black text-fuchsia-300 drop-shadow-lg">0
+                            Ft</span>
+                    </div>
+                </div>
+
+
+            </div>
+
+            <!-- Payment Display (shown during payment) -->
+            <div id="paymentDisplay"
+                class="hidden absolute inset-0 flex flex-col items-center justify-center bg-slate-900/95 z-30">
+                <div class="w-full max-w-4xl bg-slate-800 rounded-3xl p-6 border border-slate-700 shadow-2xl space-y-6">
+
+                    <!-- Header: Side-by-Side Totals (Matches Cart Footer) -->
+                    <div class="grid grid-cols-2 gap-4">
+                        <!-- Exact Total -->
+                        <div
+                            class="bg-gradient-to-br from-cyan-500/20 via-teal-600/10 to-emerald-700/20 rounded-2xl p-4 border border-cyan-400/30 flex flex-col items-center justify-center text-center">
+                            <span
+                                class="text-sm font-semibold text-cyan-200/80 tracking-wider uppercase mb-1">Fizetendő</span>
+                            <div id="payTotal" class="text-4xl font-black text-cyan-300 drop-shadow-lg">0 Ft</div>
+                        </div>
+                        <!-- Rounded Total -->
+                        <div
+                            class="bg-gradient-to-br from-purple-500/20 via-fuchsia-600/10 to-pink-700/20 rounded-2xl p-4 border border-purple-400/30 flex flex-col items-center justify-center text-center">
+                            <span
+                                class="text-sm font-semibold text-purple-200/80 tracking-wider uppercase mb-1">Kerekítve</span>
+                            <div id="payTotalRounded" class="text-4xl font-black text-fuchsia-300 drop-shadow-lg">0 Ft
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Payment Stats -->
+                    <div class="grid grid-cols-2 gap-6">
+                        <div
+                            class="bg-slate-700/30 p-5 rounded-2xl border border-slate-600/50 flex flex-col items-center">
+                            <div class="text-lg text-slate-400 mb-1">Kapott összeg</div>
+                            <div id="payPaid" class="text-4xl font-bold text-emerald-400">0 Ft</div>
+                        </div>
+
+                        <div
+                            class="bg-slate-700/30 p-5 rounded-2xl border border-slate-600/50 flex flex-col items-center">
+                            <div class="text-lg text-slate-400 mb-1">Visszajáró</div>
+                            <div id="payChange" class="text-5xl font-black text-amber-400">0 Ft</div>
+                        </div>
+                    </div>
+
+                    <div id="payMethod"
+                        class="text-center pt-2 text-xl text-slate-500 font-medium uppercase tracking-widest">
+                        Készpénz
+                    </div>
+
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Fullscreen Hint -->
+    <div id="fsHint"
+        class="absolute bottom-4 left-1/2 -translate-x-1/2 bg-black/50 text-white px-4 py-2 rounded-full text-xs pointer-events-none opacity-50 z-50">
+        Dupla koppintás a teljes képernyőhöz
+    </div>
+
+    <script>
+        // State
+        let previousCartLength = 0;
+        let thankYouTimer = null;
+
+        // 1. Local BroadcastChannel
+        const channel = new BroadcastChannel('pos-display');
+
+        channel.onmessage = (event) => {
+            updateDisplay(event.data);
+            showConnectionStatus('Helyi', 'bg-emerald-500');
+        };
+
+        // 2. Server-Sent Events (SSE) with Reconnection Logic
+        let sseRetryCount = 0;
+        let eventSource = null;
+
+        function connectSSE() {
+            if (eventSource) {
+                eventSource.close();
+            }
+
+            console.log("[Display] Attempting to connect to SSE...");
+            eventSource = new EventSource('/api/display/events');
+
+            eventSource.onopen = () => {
+                console.log("[Display] SSE Connected!");
+                sseRetryCount = 0;
+                showConnectionStatus('Online', 'bg-emerald-500');
+            };
+
+            eventSource.onmessage = (event) => {
+                try {
+                    const data = JSON.parse(event.data);
+                    updateDisplay(data);
+                    showConnectionStatus('Online', 'bg-emerald-500');
+                } catch (e) {
+                    console.error("[Display] Failed to parse SSE data:", e);
+                }
+            };
+
+            eventSource.onerror = (err) => {
+                console.error("[Display] SSE Error, retrying...", err);
+                showConnectionStatus('Újracsatlakozás...', 'bg-amber-500');
+
+                eventSource.close();
+
+                // Exponential backoff: 1s, 2s, 4s, 8s, max 30s
+                const delay = Math.min(30000, Math.pow(2, sseRetryCount) * 1000);
+                sseRetryCount++;
+
+                setTimeout(connectSSE, delay);
+            };
+        }
+
+        // Initialize connection
+        connectSSE();
+
+        function showConnectionStatus(text, color) {
+            const div = document.querySelector('#connectionStatus div');
+            const span = document.querySelector('#connectionStatus span');
+            if (div && span) {
+                div.className = `w-2 h-2 rounded-full ${color} animate-pulse`;
+                span.textContent = text;
+            }
+        }
+
+        // Fullscreen Toggle
+        document.addEventListener('dblclick', () => {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(e => console.log(e));
+                document.getElementById('fsHint')?.classList.add('hidden');
+            } else {
+                document.exitFullscreen();
+            }
+        });
+
+        // Format currency
+        function formatHuf(amount) {
+            return new Intl.NumberFormat('hu-HU', {
+                style: 'decimal',
+                minimumFractionDigits: 0,
+                maximumFractionDigits: 0
+            }).format(amount) + ' Ft';
+        }
+
+        // Helper
+        function applyHungarianRounding(amount) {
+            const lastDigit = amount % 10;
+            if (lastDigit === 0 || lastDigit === 5) return amount;
+            if (lastDigit < 3) return amount - lastDigit;
+            if (lastDigit < 8) return amount + (5 - lastDigit);
+            return amount + (10 - lastDigit);
+        }
+
+        // Update display with cart data
+        function updateDisplay(data) {
+            const { cart = [], subtotal = 0, total = 0, paymentState = null } = data;
+
+            const welcomeScreen = document.getElementById('welcomeScreen');
+            const cartDisplay = document.getElementById('cartDisplay');
+            const paymentDisplay = document.getElementById('paymentDisplay');
+            const thankYouScreen = document.getElementById('thankYouScreen');
+            const cartItemsContainer = document.getElementById('cartItems');
+
+            const totalAmountExactEl = document.getElementById('totalAmountExact');
+            const totalAmountRoundedEl = document.getElementById('totalAmountRounded');
+
+            // --- Payment State Handling ---
+            if (paymentState) {
+                welcomeScreen.classList.add('hidden');
+                thankYouScreen.classList.add('hidden');
+                cartDisplay.classList.add('hidden');
+                paymentDisplay.classList.remove('hidden');
+
+                // Determine totals
+                const exactTotal = paymentState.total;
+                // Use roundedTotal if present (Cash), otherwise fallback to exact total
+                const roundedTotal = (paymentState.method === 'cash' && paymentState.roundedTotal !== undefined)
+                    ? paymentState.roundedTotal
+                    : paymentState.total;
+
+                // Update Side-by-Side Header
+                const PayTotalEl = document.getElementById('payTotal');
+                const PayTotalRoundedEl = document.getElementById('payTotalRounded');
+
+                if (PayTotalEl) PayTotalEl.textContent = formatHuf(exactTotal);
+                if (PayTotalRoundedEl) PayTotalRoundedEl.textContent = formatHuf(roundedTotal);
+
+                // Update Stats
+                const payPaidEl = document.getElementById('payPaid');
+                const payChangeEl = document.getElementById('payChange');
+
+                if (payPaidEl) payPaidEl.textContent = formatHuf(paymentState.paid);
+                if (payChangeEl) payChangeEl.textContent = formatHuf(paymentState.change);
+
+                const methodMap = { 'cash': 'Készpénz', 'card': 'Bankkártya', 'transfer': 'Utalás' };
+                document.getElementById('payMethod').textContent = methodMap[paymentState.method] || paymentState.method;
+                return;
+            } else {
+                paymentDisplay.classList.add('hidden');
+            }
+
+            // --- Thank You Logic ---
+            // Detect transaction completion: Cart was > 0, now is 0
+            if (previousCartLength > 0 && cart.length === 0) {
+                triggerThankYou();
+            }
+            previousCartLength = cart.length;
+
+            // If Thank You screen is active, don't show Welcome yet
+            if (!thankYouScreen.classList.contains('hidden')) {
+                return;
+            }
+
+            // --- Cart vs Welcome ---
+            if (!cart || cart.length === 0) {
+                welcomeScreen.classList.remove('hidden');
+                cartDisplay.classList.add('hidden');
+                return;
+            }
+
+            welcomeScreen.classList.add('hidden');
+            cartDisplay.classList.remove('hidden');
+
+            // --- Dynamic Grid Update ---
+            // Calculate grid columns based on item count to fit everything
+            let gridClass = "grid-cols-1";
+            let textSizeClass = "text-xl";
+            let priceSizeClass = "text-2xl";
+            let paddingClass = "p-4";
+
+            if (cart.length > 5 && cart.length <= 10) {
+                gridClass = "grid-cols-2";
+                textSizeClass = "text-lg"; // Smaller text
+                priceSizeClass = "text-xl";
+                paddingClass = "p-3";
+            } else if (cart.length > 10) {
+                gridClass = "grid-cols-3";
+                textSizeClass = "text-base"; // Even smaller
+                priceSizeClass = "text-lg";
+                paddingClass = "p-2";
+            }
+
+            // Apply grid class
+            cartItemsContainer.className = `grid gap-3 content-start ${gridClass}`;
+
+            // Render Items
+            cartItemsContainer.innerHTML = cart.map((item, index) => {
+                const discountMatch = item.product.salePrice && item.product.retailPrice > item.product.price;
+                const discountPercent = discountMatch ? Math.round((1 - item.product.price / item.product.retailPrice) * 100) : 0;
+                const discountInfo = item.product.discountInfo;
+
+                // Build discount badge text
+                let discountBadgeText = '';
+                if (discountInfo) {
+                    const discountValue = discountInfo.value;
+                    const discountType = discountInfo.type === 'percent' ? '%' : ' Ft';
+                    const discountBase = discountInfo.base === 'net' ? ' Net.' : '';
+                    discountBadgeText = `-${discountValue}${discountType}${discountBase}`;
+                } else if (discountMatch) {
+                    discountBadgeText = `-${discountPercent}%`;
+                }
+
+                return `
+                <div class="flex flex-col justify-between bg-zinc-800/50 rounded-xl ${paddingClass} border ${discountMatch ? 'border-red-500/30' : 'border-zinc-700'} relative overflow-hidden">
+                    ${discountMatch ? `<div class="absolute -right-6 top-2 bg-red-600 text-white text-[10px] font-black px-8 py-0.5 rotate-45 shadow-lg">${discountBadgeText}</div>` : ''}
+                    <div class="${textSizeClass} font-bold text-white truncate w-full mb-1">${item.product.name}</div>
+                    <div class="flex justify-between items-baseline">
+                        <div class="text-slate-400 text-xs whitespace-nowrap">
+                            ${item.qty} ${item.product.unit || 'db'} x 
+                            ${discountMatch ? `<span class="line-through text-slate-500 mr-1">${formatHuf(item.product.retailPrice)}</span>` : ''}
+                            ${formatHuf(item.product.price)}
+                        </div>
+                        <div class="${priceSizeClass} font-bold text-emerald-400">${formatHuf(item.product.price * item.qty)}</div>
+                    </div>
+                </div>
+            `}).join('');
+
+            const currentTotal = total || subtotal || 0;
+            const currentRounded = applyHungarianRounding(currentTotal);
+
+            if (totalAmountExactEl) totalAmountExactEl.textContent = formatHuf(currentTotal);
+            if (totalAmountRoundedEl) totalAmountRoundedEl.textContent = formatHuf(currentRounded);
+        }
+
+        function triggerThankYou() {
+            const welcomeScreen = document.getElementById('welcomeScreen');
+            const cartDisplay = document.getElementById('cartDisplay');
+            const thankYouScreen = document.getElementById('thankYouScreen');
+
+            cartDisplay.classList.add('hidden');
+            welcomeScreen.classList.add('hidden');
+            thankYouScreen.classList.remove('hidden');
+
+            if (thankYouTimer) clearTimeout(thankYouTimer);
+
+            // Show for 8 seconds, then switch to Welcome
+            thankYouTimer = setTimeout(() => {
+                thankYouScreen.classList.add('hidden');
+                // Check if cart is still empty before showing welcome
+                if (previousCartLength === 0) {
+                    welcomeScreen.classList.remove('hidden');
+                }
+            }, 8000);
+        }
+        // Request initial state (for local)
+        setTimeout(() => {
+            channel.postMessage({ type: 'request-state' });
+        }, 100);
+    </script>
+
+</body>
+
+</html>
+```

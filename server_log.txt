@@ -1,0 +1,9 @@
+Server running at http://localhost:8000/
+[Server] GET /index.html
+[Server] GET /css/style.css
+[Server] GET /js/data.js
+[Server] GET /js/billingo-modal.js
+[Server] GET /js/components/CategoryManager.js
+[Server] GET /js/app.js
+[Server] GET /manifest.json
+[Server] GET /favicon.ico

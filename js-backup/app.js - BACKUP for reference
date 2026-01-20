@@ -1,0 +1,410 @@
+// 📝 TERMÉK SZERKESZT Ő MODAL
+function ProductModal({ product, onClose, onSave, categories, allProducts }) {
+    const [activeTab, setActiveTab] = React.useState('basic');
+    const [formData, setFormData] = React.useState(
+        product ? { ...product } : {
+            name: "",
+            sku: "",
+            barcode: "",
+            category: categories[0],
+            price: "",
+            image: "",
+            vat: 27,
+            stock: 0,
+            minStock: 5,
+            isVariant: false,
+            parentId: null,
+            variantType: "",
+            variantValue: "",
+            wholeSalePrice: "",
+            retailPrice: "",
+           salePrice: "",
+            costPrice: "",
+            supplier: "",
+            supplierCode: "",
+            isActive: true
+        }
+    );
+    const [validationErrors, setValidationErrors] = React.useState([]);
+
+    const handleSubmit = (e) => {
+        e.preventDefault();
+        
+        // Validate
+        const validation = validateProduct({
+            ...formData,
+            price: parseInt(formData.price, 10) || 0,
+            stock: parseInt(formData.stock, 10) || 0,
+            minStock: parseInt(formData.minStock, 10) || 0
+        });
+        
+        if (!validation.valid) {
+            setValidationErrors(validation.errors);
+            return;
+        }
+        
+        setValidationErrors([]);
+        onSave({
+            ...formData,
+            id: product?.id || Date.now(),
+            price: parseInt(formData.retailPrice || formData.price, 10) || 0,
+            stock: parseInt(formData.stock, 10) || 0,
+            minStock: parseInt(formData.minStock, 10) || 0,
+            vat: parseInt(formData.vat, 10) || 27,
+            wholeSalePrice: parseInt(formData.wholeSalePrice, 10) || 0,
+            retailPrice: parseInt(formData.retailPrice || formData.price, 10) || 0,
+            salePrice: formData.salePrice ? parseInt(formData.salePrice, 10) : null,
+            costPrice: parseInt(formData.costPrice, 10) || 0,
+            updatedAt: Date.now(),
+            createdAt: product?.createdAt || Date.now()
+        });
+    };
+
+    const handleGenerateSKU = () => {
+        const newSKU = generateSKU(formData.category, Date.now());
+        setFormData({ ...formData, sku: newSKU });
+    };
+
+    const handleGenerateBarcode = () => {
+        const newBarcode = generateBarcode(Date.now());
+        setFormData({ ...formData, barcode: newBarcode });
+    };
+
+    const handleImageUpload = (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        
+        // Check file size (max 100KB)
+        if (file.size > 100000) {
+            alert("A kép mérete maximum 100KB lehet!");
+            return;
+        }
+        
+        const reader = new FileReader();
+        reader.onloadend = () => {
+            setFormData({ ...formData, image: reader.result });
+        };
+        reader.readAsDataURL(file);
+    };
+
+    return (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 overflow-y-auto">
+            <div className="w-full max-w-4xl bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl animate-slide-up my-8">
+                {/* Header */}
+                <div className="p-6 border-b border-slate-800 flex justify-between items-center">
+                    <h3 className="text-xl font-bold text-slate-100">
+                        {product ? "Termék szerkesztése" : "Új termék hozzáadása"}
+                    </h3>
+                    <button onClick={onClose} className="text-slate-400 hover:text-white transition text-2xl">✕</button>
+                </div>
+
+                {/* Validation Errors */}
+                {validationErrors.length > 0 && (
+                    <div className="mx-6 mt-4 p-4 bg-red-500/10 border border-red-500/50 rounded-xl">
+                        {validationErrors.map((err, idx) => (
+                            <div key={idx} className="text-red-400 text-sm">• {err}</div>
+                        ))}
+                    </div>
+                )}
+
+                {/* Tabs */}
+                <div className="px-6 pt-4 flex gap-2 border-b border-slate-800">
+                    {[
+                        { id: 'basic', label: '📋 Alap Adatok', icon: '📋' },
+                        { id: 'inventory', label: '📦 Készlet', icon: '📦' },
+                        { id: 'pricing', label: '💰 Árak', icon: '💰' },
+                        { id: 'supplier', label: '🏪 Szállító', icon: '🏪' }
+                    ].map(tab => (
+                        <button
+                            key={tab.id}
+                            onClick={() => setActiveTab(tab.id)}
+                            className={`px-4 py-2 font-medium transition rounded-t-xl ${
+                                activeTab === tab.id
+                                    ? 'bg-slate-800 text-emerald-400 border-t border-x border-slate-700'
+                                    : 'text-slate-400 hover:text-slate-200'
+                            }`}
+                        >
+                            {tab.label}
+                        </button>
+                    ))}
+                </div>
+
+                <form onSubmit={handleSubmit} className="p-6 space-y-4">
+                    {/* BASIC TAB */}
+                    {activeTab === 'basic' && (
+                        <>
+                            <div>
+                                <label className="block text-sm font-medium text-slate-400 mb-1">Termék neve *</label>
+                                <input
+                                    type="text"
+                                    required
+                                    value={formData.name}
+                                    onChange={e => setFormData({ ...formData, name: e.target.value })}
+                                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-slate-200 focus:outline-none focus:border-emerald-500"
+                                />
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label className="block text-sm font-medium text-slate-400 mb-1">Cikkszám / SKU *</label>
+                                    <div className="flex gap-2">
+                                        <input
+                                            type="text"
+                                            required
+                                            value={formData.sku}
+                                            onChange={e => setFormData({ ...formData, sku: e.target.value })}
+                                            className="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-slate-200 focus:outline-none focus:border-emerald-500"
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={handleGenerateSKU}
+                                            className="px-4 py-2 bg-slate-700 hover:bg-slate-600 rounded-xl text-slate-200 font-medium transition"
+                                            title="SKU generálás"
+                                        >
+                                            🔄
+                                        </button>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-slate-400 mb-1">Vonalkód (EAN-13)</label>
+                                    <div className="flex gap-2">
+                                        <input
+                                            type="text"
+                                            pattern="\d{13}"
+                                            value={formData.barcode}
+                                            onChange={e => setFormData({ ...formData, barcode: e.target.value })}
+                                            placeholder="1234567890123"
+                                            className="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-slate-200 focus:outline-none focus:border-emerald-500"
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={handleGenerateBarcode}
+                                            className="px-4 py-2 bg-slate-700 hover:bg-slate-600 rounded-xl text-slate-200 font-medium transition"
+                                            title="Vonalkód generálás"
+                                        >
+                                            🔄
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label className="block text-sm font-medium text-slate-400 mb-1">Kategória *</label>
+                                    <select
+                                        value={formData.category}
+                                        onChange={e => setFormData({ ...formData, category: e.target.value })}
+                                        className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-slate-200 focus:outline-none focus:border-emerald-500"
+                                    >
+                                        {categories.map(cat => (
+                                            <option key={cat} value={cat}>{cat}</option>
+                                        ))}
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-slate-400 mb-1">ÁFA *</label>
+                                    <select
+                                        value={formData.vat}
+                                        onChange={e => setFormData({ ...formData, vat: parseInt(e.target.value) })}
+                                        className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-slate-200 focus:outline-none focus:border-emerald-500"
+                                    >
+                                        <option value={5}>5%</option>
+                                        <option value={18}>18%</option>
+                                        <option value={27}>27%</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label className="block text-sm font-medium text-slate-400 mb-1">Termék kép (URL vagy feltöltés)</label>
+                                <div className="space-y-2">
+                                    <input
+                                        type="text"
+                                        value={formData.image.startsWith('http') ? formData.image : ''}
+                                        onChange={e => setFormData({ ...formData, image: e.target.value })}
+                                        placeholder="https://example.com/kep.jpg"
+                                        className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-slate-200 focus:outline-none focus:border-emerald-500"
+                                    />
+                                    <div className="flex gap-2 items-center">
+                                        <input
+                                            type="file"
+                                            accept="image/*"
+                                            onChange={handleImageUpload}
+                                            className="flex-1 text-sm text-slate-400 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-emerald-500 file:text-slate-950 hover:file:bg-emerald-400 file:cursor-pointer"
+                                        />
+                                        {formData.image && (
+                                            <img src={formData.image} alt="Preview" className="h-12 w-12 object-cover rounded-lg border border-slate-700" />
+                                        )}
+                                    </div>
+                                    <p className="text-xs text-slate-500">Max. 100KB</p>
+                                </div>
+                            </div>
+
+                            <div className="flex items-center gap-2">
+                                <input
+                                    type="checkbox"
+                                    id="isActive"
+                                    checked={formData.isActive}
+                                    onChange={e => setFormData({ ...formData, isActive: e.target.checked })}
+                                    className="w-4 h-4 rounded bg-slate-800 border-slate-700 text-emerald-500 focus:ring-emerald-500"
+                                />
+                                <label htmlFor="isActive" className="text-sm text-slate-300">Aktív termék (látható az eladásban)</label>
+                            </div>
+                        </>
+                    )}
+
+                    {/* INVENTORY TAB */}
+                    {activeTab === 'inventory' && (
+                        <>
+                            <div className="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label className="block text-sm font-medium text-slate-400 mb-1">Aktuális készlet (db) *</label>
+                                    <input
+                                        type="number"
+                                        required
+                                        min="0"
+                                        value={formData.stock}
+                                        onChange={e => setFormData({ ...formData, stock: e.target.value })}
+                                        className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-slate-200 focus:outline-none focus:border-emerald-500"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-slate-400 mb-1">Minimum készlet (riasztás)</label>
+                                    <input
+                                        type="number"
+                                        min="0"
+                                        value={formData.minStock}
+                                        onChange={e => setFormData({ ...formData, minStock: e.target.value })}
+                                        className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-slate-200 focus:outline-none focus:border-emerald-500"
+                                    />
+                                    <p className="text-xs text-slate-500 mt-1">Figyelmeztetés, ha a készlet ez alá esik</p>
+                                </div>
+                            </div>
+
+                            <div className="p-4 bg-slate-800/50 rounded-xl">
+                                <div className="text-sm text-slate-400 mb-2">Készlet státusz:</div>
+                                <div className="text-lg font-bold">
+                                    {parseInt(formData.stock || 0) === 0 ? (
+                                        <span className="text-red-400">🔴 Nincs készleten</span>
+                                    ) : parseInt(formData.stock || 0) <= parseInt(formData.minStock || 0) ? (
+                                        <span className="text-yellow-400">🟡 Alacsony készlet</span>
+                                    ) : (
+                                        <span className="text-emerald-400">🟢 Készleten van</span>
+                                    )}
+                                </div>
+                            </div>
+                        </>
+                    )}
+
+                    {/* PRICING TAB */}
+                    {activeTab === 'pricing' && (
+                        <>
+                            <div className="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label className="block text-sm font-medium text-slate-400 mb-1">Beszerzési ár (nettó)</label>
+                                    <input
+                                        type="number"
+                                        min="0"
+                                        value={formData.costPrice}
+                                        onChange={e => setFormData({ ...formData, costPrice: e.target.value })}
+                                        className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-slate-200 focus:outline-none focus:border-emerald-500"
+                                        placeholder="0"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-slate-400 mb-1">Nagyker ár (bruttó)</label>
+                                    <input
+                                        type="number"
+                                        min="0"
+                                        value={formData.wholeSalePrice}
+                                        onChange={e => setFormData({ ...formData, wholeSalePrice: e.target.value })}
+                                        className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-slate-200 focus:outline-none focus:border-emerald-500"
+                                        placeholder="0"
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label className="block text-sm font-medium text-slate-400 mb-1">Kisker ár (bruttó) *</label>
+                                    <input
+                                        type="number"
+                                        required
+                                        min="0"
+                                        value={formData.retailPrice || formData.price}
+                                        onChange={e => setFormData({ ...formData, retailPrice: e.target.value, price: e.target.value })}
+                                        className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-slate-200 focus:outline-none focus:border-emerald-500"
+                                    />
+                                    <p className="text-xs text-slate-500 mt-1">Ez lesz az alapértelmezett ár</p>
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-slate-400 mb-1">Akciós ár (opcionális)</label>
+                                    <input
+                                        type="number"
+                                        min="0"
+                                        value={formData.salePrice || ''}
+                                        onChange={e => setFormData({ ...formData, salePrice: e.target.value })}
+                                        className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-slate-200 focus:outline-none focus:border-emerald-500"
+                                        placeholder="Nincs akció"
+                                    />
+                                </div>
+                            </div>
+
+                            {formData.costPrice && formData.retailPrice && (
+                                <div className="p-4 bg-emerald-500/10 border border-emerald-500/50 rounded-xl">
+                                    <div className="text-sm text-emerald-400 mb-1">Haszonkulcs:</div>
+                                    <div className="text-2xl font-bold text-emerald-400">
+                                        {Math.round(((parseInt(formData.retailPrice) - parseInt(formData.costPrice)) / parseInt(formData.costPrice)) * 100)}%
+                                    </div>
+                                </div>
+                            )}
+                        </>
+                    )}
+
+                    {/* SUPPLIER TAB */}
+                    {activeTab === 'supplier' && (
+                        <>
+                            <div>
+                                <label className="block text-sm font-medium text-slate-400 mb-1">Szállító neve</label>
+                                <input
+                                    type="text"
+                                    value={formData.supplier}
+                                    onChange={e => setFormData({ ...formData, supplier: e.target.value })}
+                                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-slate-200 focus:outline-none focus:border-emerald-500"
+                                    placeholder="Pl: Agrár Kft."
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-slate-400 mb-1">Szállítói cikkszám</label>
+                                <input
+                                    type="text"
+                                    value={formData.supplierCode}
+                                    onChange={e => setFormData({ ...formData, supplierCode: e.target.value })}
+                                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-slate-200 focus:outline-none focus:border-emerald-500"
+                                    placeholder="Pl: AGR-FG-10"
+                                />
+                            </div>
+                        </>
+                    )}
+
+                    {/* Action Buttons */}
+                    <div className="pt-4 flex gap-3 border-t border-slate-800">
+                        <button
+                            type="button"
+                            onClick={onClose}
+                            className="flex-1 py-3 rounded-xl bg-slate-800 text-slate-300 font-medium hover:bg-slate-700 transition"
+                        >
+                            Mégse
+                        </button>
+                        <button
+                            type="submit"
+                            className="flex-1 py-3 rounded-xl bg-emerald-500 text-slate-950 font-bold hover:bg-emerald-400 transition"
+                        >
+                            💾 Mentés
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    );
+}

@@ -1,0 +1,231 @@
+
+// 💳 FIZETÉSI MODAL
+function PaymentModal({ isOpen, onClose, cart, subtotal, formatHuf, clearCart }) {
+    if (!isOpen) return null;
+
+    const [selectedPaymentMethod, setSelectedPaymentMethod] = React.useState("cash");
+    const [paymentAmount, setPaymentAmount] = React.useState("");
+    const [discount, setDiscount] = React.useState({ type: null, value: 0 });
+
+    const vatRate = 0.27;
+
+    // Calculate discount
+    const discountAmount = React.useMemo(() => {
+        if (!discount.type || !discount.value) return 0;
+        if (discount.type === 'percent') {
+            return Math.round(subtotal * (discount.value / 100));
+        }
+        return discount.value;
+    }, [subtotal, discount]);
+
+    const totalAfterDiscount = subtotal - discountAmount;
+
+    // Hungarian Rounding
+    const applyHungarianRounding = (amount) => {
+        const lastDigit = amount % 10;
+        if (lastDigit === 0 || lastDigit === 5) return amount;
+        if (lastDigit < 3) return amount - lastDigit;
+        if (lastDigit < 8) return amount + (5 - lastDigit);
+        return amount + (10 - lastDigit);
+    };
+
+    const finalTotal = selectedPaymentMethod === "cash" 
+        ? applyHungarianRounding(totalAfterDiscount)
+        : totalAfterDiscount;
+
+    const finalRounding = selectedPaymentMethod === "cash" 
+        ? finalTotal - totalAfterDiscount 
+        : 0;
+
+    const paidAmount = parseFloat(paymentAmount) || 0;
+    const changeAmount = paidAmount > 0 ? paidAmount - finalTotal : 0;
+
+    const handlePayment = () => {
+        if (selectedPaymentMethod === "cash" && paidAmount < finalTotal) {
+            alert("Nincs elég pénz a fizetés teljesítéséhez!");
+            return;
+        }
+
+        // Payment success
+        const paymentDetails = {
+            method: selectedPaymentMethod,
+            subtotal,
+            discount: discountAmount,
+            total: finalTotal,
+            rounding: finalRounding,
+            paid: paidAmount,
+            change: changeAmount,
+            timestamp: Date.now(),
+            items: cart.map(item => ({
+               name: item.product.name,
+                qty: item.qty,
+                price: item.product.price
+            }))
+        };
+
+        // Save to payment history
+        const history = JSON.parse(localStorage.getItem("gazda_payment_history") || "[]");
+        history.push(paymentDetails);
+        localStorage.setItem("gazda_payment_history", JSON.stringify(history));
+
+        alert(
+            `Fizetés sikeres!\n\n` +
+            `Fizetési mód: ${selectedPaymentMethod === "cash" ? "Készpénz" : selectedPaymentMethod === "card" ? "Bankkártya" : selectedPaymentMethod === "transfer" ? "Átutalás" : "Szép kártya"}\n` +
+            `Végösszeg: ${formatHuf(finalTotal)}\n` +
+            (discountAmount > 0 ? `Kedvezmény: ${formatHuf(discountAmount)}\n` : "") +
+            (finalRounding !== 0 ? `Kerekítés: ${formatHuf(finalRounding)}\n` : "") +
+            (selectedPaymentMethod === "cash" ? `Fizetve: ${formatHuf(paidAmount)}\nVisszajáró: ${formatHuf(changeAmount)}` : "")
+        );
+
+        clearCart();
+        setPaymentAmount("");
+        setDiscount({ type: null, value: 0 });
+        onClose();
+    };
+
+    return (
+        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+            <div className="w-full max-w-3xl bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl animate-slide-up flex flex-col max-h-[90vh]">
+                <div className="p-6 border-b border-slate-800 flex justify-between items-center">
+                    <div>
+                        <h3 className="text-2xl font-bold text-slate-100">💳 Fizetés</h3>
+                        <p className="text-sm text-slate-400 mt-1">Válassz fizetési módot és teljesítsd a tranzakciót</p>
+                    </div>
+                    <button onClick={onClose} className="text-slate-400 hover:text-white transition text-2xl">✕</button>
+                </div>
+
+                <div className="p-6 flex-1 overflow-auto space-y-6">
+                    {/* Payment Method Selection */}
+                    <div>
+                        <div className="text-sm font-medium text-slate-300 mb-3">Fizetési mód</div>
+                        <div className="grid grid-cols-4 gap-3">
+                            {[
+                                { id: "cash", icon: "💵", label: "Készpénz" },
+                                { id: "card", icon: "💳", label: "Bankkártya" },
+                                { id: "transfer", icon: "🏦", label: "Átutalás" },
+                                { id: "szep", icon: "🎁", label: "Szép kártya" }
+                            ].map(method => (
+                                <button
+                                    key={method.id}
+                                    onClick={() => setSelectedPaymentMethod(method.id)}
+                                    className={`py-4 px-4 rounded-xl text-base font-medium transition ${
+                                        selectedPaymentMethod === method.id
+                                            ? "bg-emerald-500 text-slate-950 shadow-lg"
+                                            : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+                                    }`}
+                                >
+                                    <div className="text-3xl mb-1">{method.icon}</div>
+                                    <div>{method.label}</div>
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+
+                    {/* Quick Amounts & Payment Input for Cash */}
+                    {selectedPaymentMethod === "cash" && (
+                        <div className="space-y-4">
+                            <div>
+                                <div className="text-sm font-medium text-slate-300 mb-3">Gyors összegek</div>
+                                <div className="grid grid-cols-6 gap-2">
+                                    {[500, 1000, 2000, 5000, 10000, 20000].map(amount => (
+                                        <button
+                                            key={amount}
+                                            onClick={() => setPaymentAmount(String(amount))}
+                                            className="py-3 rounded-lg bg-slate-800 text-slate-300 text-base font-medium hover:bg-emerald-500 hover:text-slate-950 transition"
+                                        >
+                                            {amount >= 1000 ? `${amount / 1000}k` : amount}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                            <div>
+                                <div className="text-sm font-medium text-slate-300 mb-2">Kapott összeg (Ft)</div>
+                                <input
+                                    type="number"
+                                    value={paymentAmount}
+                                    onChange={(e) => setPaymentAmount(e.target.value)}
+                                    placeholder="0"
+                                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-slate-200 text-lg focus:outline-none focus:border-emerald-500"
+                                    autoFocus
+                                />
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Discount Input */}
+                    <div>
+                        <div className="text-sm font-medium text-slate-300 mb-3">Kedvezmény (opcionális)</div>
+                        <div className="flex gap-3">
+                            <select
+                                value={discount.type || ""}
+                                onChange={(e) => setDiscount({ ...discount, type: e.target.value || null })}
+                                className="bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-slate-200 focus:outline-none focus:border-emerald-500"
+                            >
+                                <option value="">Nincs</option>
+                                <option value="percent">Százalék (%)</option>
+                                <option value="fixed">Fix összeg (Ft)</option>
+                            </select>
+                            {discount.type && (
+                                <input
+                                    type="number"
+                                    value={discount.value || ""}
+                                    onChange={(e) => setDiscount({ ...discount, value: parseFloat(e.target.value) || 0 })}
+                                    placeholder="0"
+                                    className="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-slate-200 focus:outline-none focus:border-emerald-500"
+                                />
+                            )}
+                        </div>
+                    </div>
+
+                    {/* Totals Summary */}
+                    <div className="bg-slate-800/50 rounded-xl p-5 space-y-3 border border-slate-700">
+                        <div className="flex justify-between text-sm text-slate-400">
+                            <span>Termékek összesen</span>
+                            <span>{formatHuf(subtotal)}</span>
+                        </div>
+                        {discountAmount > 0 && (
+                            <div className="flex justify-between text-amber-400 font-medium">
+                                <span>Kedvezmény</span>
+                                <span>-{formatHuf(discountAmount)}</span>
+                            </div>
+                        )}
+                        {finalRounding !== 0 && (
+                            <div className="flex justify-between text-xs text-slate-500">
+                                <span>Kerekítés (5 Ft-ra, készpénz)</span>
+                                <span>{finalRounding > 0 ? '+' : ''}{formatHuf(finalRounding)}</span>
+                            </div>
+                        )}
+                        <div className="flex justify-between text-3xl font-bold text-emerald-400 pt-3 border-t border-slate-700">
+                            <span>Fizetendő</span>
+                            <span>{formatHuf(finalTotal)}</span>
+                        </div>
+                        {selectedPaymentMethod === "cash" && paidAmount > 0 && (
+                            <div className="flex justify-between text-2xl text-sky-400 font-semibold pt-2 border-t border-slate-700">
+                                <span>Visszajáró</span>
+                                <span>{formatHuf(changeAmount)}</span>
+                            </div>
+                        )}
+                    </div>
+                </div>
+
+                {/* Action Buttons */}
+                <div className="p-6 border-t border-slate-800 flex gap-3">
+                    <button
+                        onClick={onClose}
+                        className="flex-1 py-4 rounded-xl bg-slate-800 text-slate-300 font-semibold hover:bg-slate-700 transition"
+                    >
+                        Mégse
+                    </button>
+                    <button
+                        onClick={handlePayment}
+                        disabled={selectedPaymentMethod === "cash" && paidAmount < finalTotal}
+                        className="flex-1 py-4 rounded-xl bg-emerald-500 text-slate-950 text-lg font-bold hover:bg-emerald-400 disabled:bg-slate-600 disabled:text-slate-400 transition"
+                    >
+                        ✓ Fizetés ({selectedPaymentMethod === "cash" ? "Készpénz" : selectedPaymentMethod === "card" ? "Kártya" : selectedPaymentMethod === "transfer" ? "Átutalás" : "Szép kártya"})
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+}
+

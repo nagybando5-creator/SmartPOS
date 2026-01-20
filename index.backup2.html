@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="hu">
+
+<head>
+  <meta charset="UTF-8" />
+  <title>Gazda Plusz POS demo</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    // Tailwind config customization
+    tailwind.config = {
+      theme: {
+        extend: {
+          screens: {
+            'xs': '375px',
+            'sm': '640px',
+            'md': '768px',
+            'lg': '1024px',
+            'xl': '1280px',
+            '2xl': '1440px',
+          },
+          spacing: {
+            '18': '4.5rem',
+            '88': '22rem',
+            '112': '28rem',
+          },
+          minHeight: {
+            'touch': '44px',
+          },
+          minWidth: {
+            'touch': '44px',
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- React, ReactDOM, Babel -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+
+<!-- NINCS görgetés az oldalon -->
+
+<body class="bg-slate-950 m-0 overflow-hidden">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const mockProducts = [
+      { id: 1, name: "Fűmag keverék 10kg", price: 12990, category: "Gazdabolt", sku: "FG-001" },
+      { id: 2, name: "Műtrágya univerzális 5kg", price: 6990, category: "Gazdabolt", sku: "MT-010" },
+      { id: 3, name: "Beltéri falfesték fehér 15L", price: 18990, category: "Festék", sku: "FT-100" },
+      { id: 4, name: "Ecset készlet 5db", price: 3990, category: "Festék", sku: "EC-005" },
+      { id: 5, name: "Csavarkészlet 300db", price: 2490, category: "Barkács", sku: "CS-300" },
+      { id: 6, name: "Kalapács 500g", price: 3490, category: "Barkács", sku: "KL-500" },
+      { id: 7, name: "Műanyag tárolódoboz 20L", price: 1990, category: "Háztartás", sku: "HT-020" },
+      { id: 8, name: "Rozsdamentes lábas 24cm", price: 9990, category: "Háztartás", sku: "LA-024" },
+    ];
+
+    const categories = ["Gazdabolt", "Festék", "Barkács", "Háztartás"];
+
+    function App() {
+      const [activeCategory, setActiveCategory] = React.useState("Gazdabolt");
+      const [search, setSearch] = React.useState("");
+      const [cart, setCart] = React.useState([]);
+      const [cashRegisterId] = React.useState("Kassza 1");
+      const [cashierName] = React.useState("Bejelentkezett: Péter");
+
+      // Mobile view state: 'cart' | 'products'
+      const [mobileView, setMobileView] = React.useState("products");
+
+      // Kijelölt tétel + numerikus billentyűzet értéke
+      const [selectedItemId, setSelectedItemId] = React.useState(null);
+      const [keypadValue, setKeypadValue] = React.useState("");
+      const [showKeypadModal, setShowKeypadModal] = React.useState(false);
+
+      const filteredProducts = mockProducts.filter((p) => {
+        const matchCategory = p.category === activeCategory;
+        const searchTerm = search.trim().toLowerCase();
+        const matchSearch =
+          !searchTerm ||
+          p.name.toLowerCase().includes(searchTerm) ||
+          p.sku.toLowerCase().includes(searchTerm);
+        return matchCategory && matchSearch;
+      });
+
+      const addToCart = (product) => {
+        setCart((prev) => {
+          const existing = prev.find((item) => item.product.id === product.id);
+          if (existing) {
+            return prev.map((item) =>
+              item.product.id === product.id
+                ? { ...item, qty: item.qty + 1 }
+                : item
+            );
+          }
+          return [...prev, { product, qty: 1 }];
+        });
+      };
+
+      const updateQty = (productId, delta) => {
+        setCart((prev) =>
+          prev
+            .map((item) =>
+              item.product.id === productId
+                ? { ...item, qty: item.qty + delta }
+                : item
+            )
+            .filter((item) => item.qty > 0)
+        );
+      };
+
+      const removeItem = (productId) => {
+        setCart((prev) => prev.filter((item) => item.product.id !== productId));
+        if (selectedItemId === productId) {
+          setSelectedItemId(null);
+          setKeypadValue("");
+        }
+      };
+
+      const clearCart = () => {
+        setCart([]);
+        setSelectedItemId(null);
+        setKeypadValue("");
+      };
+
+      const subtotal = cart.reduce(
+        (sum, item) => sum + item.product.price * item.qty,
+        0
+      );
+      const vatRate = 0.27;
+      const vatAmount = Math.round(subtotal - subtotal / (1 + vatRate));
+      const total = subtotal;
+
+      const formatHuf = (value) =>
+        value.toLocaleString("hu-HU", { style: "currency", currency: "HUF" });
+
+      const totalQty = cart.reduce((sum, i) => sum + i.qty, 0);
+
+      const handlePayment = (type) => {
+        if (!cart.length) return;
+        alert(
+          "Fizetés: " +
+          (type === "cash"
+            ? "Készpénz"
+            : type === "card"
+              ? "Bankkártya"
+              : "Számla") +
+          "\nVégösszeg: " +
+          formatHuf(total)
+        );
+        clearCart();
+      };
+
+      // 🔢 NUMERIKUS BILLENTYŰZET LOGIKA
+      const handleKeypadPress = (digit) => {
+        setKeypadValue((prev) => {
+          const str = String(prev || "");
+          if (str.length >= 4) return str; // max 4 számjegy
+          if (str === "0") return String(digit);
+          return str + String(digit);
+        });
+      };
+
+      const handleKeypadClear = () => {
+        setKeypadValue("");
+      };
+
+      const handleKeypadBackspace = () => {
+        setKeypadValue((prev) => String(prev || "").slice(0, -1));
+      };
+
+      const handleKeypadApply = () => {
+        if (!selectedItemId || keypadValue === "") return;
+        const qty = parseInt(keypadValue, 10);
+        if (isNaN(qty) || qty <= 0) return;
+
+        setCart((prev) =>
+          prev
+            .map((item) =>
+              item.product.id === selectedItemId
+                ? { ...item, qty }
+                : item
+            )
+            .filter((item) => item.qty > 0)
+        );
+        setShowKeypadModal(false);
+      };
+
+      const openKeypadForItem = (itemId, currentQty) => {
+        setSelectedItemId(itemId);
+        setKeypadValue(String(currentQty));
+        setShowKeypadModal(true);
+      };
+
+      return (
+        <div className="h-screen bg-slate-950 text-slate-50 flex flex-col">
+          {/* Header */}
+          <header className="flex items-center justify-between px-3 sm:px-6 py-2 sm:py-3 border-b border-slate-800 bg-slate-900/70 backdrop-blur">
+            <div className="flex items-center gap-2 sm:gap-3">
+              <div className="flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-xl bg-emerald-500 text-slate-900 font-bold text-lg sm:text-xl">
+                G+
+              </div>
+              <div>
+                <div className="text-sm sm:text-lg font-semibold tracking-wide">
+                  Gazda Plusz – Kassza
+                </div>
+                <div className="hidden sm:block text-xs text-slate-400">
+                  Gazdabolt • Festék • Barkács • Háztartás
+                </div>
+              </div>
+            </div>
+            <div className="hidden sm:flex items-center gap-6 text-sm">
+              <div className="px-3 py-1 rounded-full bg-slate-800 border border-slate-700">
+                {cashRegisterId}
+              </div>
+              <div className="text-slate-300">{cashierName}</div>
+            </div>
+          </header>
+
+          {/* Mobile tab navigation */}
+          <div className="sm:hidden flex border-b border-slate-800 bg-slate-900/60">
+            <button
+              onClick={() => setMobileView("products")}
+              className={`flex-1 py-3 text-sm font-medium transition ${mobileView === "products"
+                ? "text-emerald-400 border-b-2 border-emerald-500"
+                : "text-slate-400"
+                }`}
+            >
+              Termékek {cart.length > 0 && `(${totalQty})`}
+            </button>
+            <button
+              onClick={() => setMobileView("cart")}
+              className={`flex-1 py-3 text-sm font-medium transition ${mobileView === "cart"
+                ? "text-emerald-400 border-b-2 border-emerald-500"
+                : "text-slate-400"
+                }`}
+            >
+              Kosár {cart.length > 0 && `(${cart.length})`}
+            </button>
+          </div>
+
+          {/* Main content */}
+          <main className="flex-1 flex flex-col sm:flex-row overflow-hidden">
+            {/* Left: cart - Hidden on mobile when products view is active */}
+            <section className={`${mobileView === "cart" ? "flex" : "hidden"
+              } sm:flex w-full sm:w-[480px] lg:w-[576px] flex-col bg-slate-950/80 sm:border-r border-slate-800`}>
+              {/* Cart header */}
+              <div className="p-3 sm:p-4 border-b border-slate-800 flex items-center justify-between">
+                <div>
+                  <div className="text-sm font-semibold">Aktuális kosár</div>
+                  <div className="text-xs text-slate-400">
+                    {cart.length} tétel • {totalQty} db
+                  </div>
+                </div>
+                <button
+                  onClick={clearCart}
+                  className="text-xs px-3 py-2 min-h-touch rounded-full border border-slate-700 text-slate-300 hover:bg-slate-800 hover:border-slate-500 transition"
+                >
+                  Ürítés
+                </button>
+              </div>
+
+              {/* Cart items */}
+              <div className="flex-1 overflow-auto p-3 sm:p-4 space-y-2">
+                {cart.length === 0 ? (
+                  <div className="text-sm text-slate-500">
+                    A kosár üres. {window.innerWidth < 640 ? "Válts a Termékek fülre" : "Kattints egy termékre jobb oldalt"} a hozzáadáshoz.
+                  </div>
+                ) : (
+                  cart.map((item) => {
+                    const isSelected = selectedItemId === item.product.id;
+                    return (
+                      <div
+                        key={item.product.id}
+                        onClick={() => {
+                          setSelectedItemId(item.product.id);
+                          setKeypadValue(String(item.qty));
+                        }}
+                        className={
+                          "flex items-center justify-between rounded-xl bg-slate-900 px-3 py-3 sm:py-2 text-sm cursor-pointer border " +
+                          (isSelected
+                            ? "border-emerald-500/80 shadow-[0_0_0_1px_rgba(16,185,129,0.6)]"
+                            : "border-slate-800 hover:border-slate-700")
+                        }
+                      >
+                        <div className="flex-1 min-w-0">
+                          <div className="font-medium truncate">
+                            {item.product.name}
+                          </div>
+                          <div className="text-xs text-slate-400">
+                            {formatHuf(item.product.price)} / db
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 ml-2">
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              updateQty(item.product.id, -1);
+                            }}
+                            className="h-11 w-11 min-h-touch min-w-touch rounded-full bg-slate-800 flex items-center justify-center text-xl leading-none hover:bg-slate-700 active:bg-slate-600"
+                          >
+                            –
+                          </button>
+                          <div
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openKeypadForItem(item.product.id, item.qty);
+                            }}
+                            className="w-10 sm:w-8 text-center text-sm font-semibold cursor-pointer hover:text-emerald-400"
+                          >
+                            {item.qty}
+                          </div>
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              updateQty(item.product.id, 1);
+                            }}
+                            className="h-11 w-11 min-h-touch min-w-touch rounded-full bg-emerald-500 flex items-center justify-center text-xl leading-none text-slate-950 hover:bg-emerald-400 active:bg-emerald-300"
+                          >
+                            +
+                          </button>
+                        </div>
+                        <div className="hidden sm:block w-24 text-right text-sm font-semibold ml-3">
+                          {formatHuf(item.product.price * item.qty)}
+                        </div>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            removeItem(item.product.id);
+                          }}
+                          className="ml-2 min-h-touch min-w-touch flex items-center justify-center text-lg text-slate-500 hover:text-red-400"
+                          title="Tétel eltávolítása"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+
+              {/* Totals */}
+              <div className="border-t border-slate-800 p-3 sm:p-4 space-y-2 sm:space-y-3 bg-slate-900/60">
+                <div className="flex justify-between text-xs text-slate-400">
+                  <span>Nettó (27% áfa mellett)</span>
+                  <span>
+                    {formatHuf(Math.round(subtotal / (1 + vatRate)))}
+                  </span>
+                </div>
+                <div className="flex justify-between text-xs text-slate-400">
+                  <span>Áfa (27%)</span>
+                  <span>{formatHuf(vatAmount)}</span>
+                </div>
+                <div className="flex justify-between text-lg sm:text-base font-semibold mt-1">
+                  <span>Végösszeg</span>
+                  <span>{formatHuf(total)}</span>
+                </div>
+              </div>
+
+              {/* Mobile payment buttons - only visible on mobile cart view */}
+              <div className="sm:hidden border-t border-slate-800 p-3 bg-slate-900/90 space-y-2">
+                <button
+                  onClick={() => handlePayment("cash")}
+                  className="w-full rounded-xl bg-emerald-500 text-slate-950 text-base font-semibold py-4 min-h-touch hover:bg-emerald-400 active:bg-emerald-300 disabled:bg-slate-600 disabled:text-slate-300 transition"
+                  disabled={!cart.length}
+                >
+                  💵 Készpénz
+                </button>
+                <button
+                  onClick={() => handlePayment("card")}
+                  className="w-full rounded-xl bg-sky-500 text-slate-950 text-base font-semibold py-4 min-h-touch hover:bg-sky-400 active:bg-sky-300 disabled:bg-slate-600 disabled:text-slate-300 transition"
+                  disabled={!cart.length}
+                >
+                  💳 Bankkártya
+                </button>
+                <button
+                  onClick={() => handlePayment("invoice")}
+                  className="w-full rounded-xl bg-amber-500 text-slate-950 text-base font-semibold py-4 min-h-touch hover:bg-amber-400 active:bg-amber-300 disabled:bg-slate-600 disabled:text-slate-300 transition"
+                  disabled={!cart.length}
+                >
+                  📄 Számla kiállítása
+                </button>
+              </div>
+            </section>
+
+            {/* Right: products - Hidden on mobile when cart view is active */}
+            <section className={`${mobileView === "products" ? "flex" : "hidden"
+              } sm:flex flex-1 flex-col`}>
+              {/* Search + categories */}
+              <div className="p-3 sm:p-4 border-b border-slate-800 bg-slate-900/40">
+                <div className="flex gap-3 items-center">
+                  <div className="flex-1">
+                    <label className="block text-xs text-slate-400 mb-1">
+                      Keresés / vonalkód
+                    </label>
+                    <input
+                      className="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2.5 sm:py-2 text-sm min-h-touch focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
+                      placeholder="Írd be a termék nevét vagy vonalkódját..."
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                    />
+                  </div>
+                </div>
+                {/* Horizontal scrollable categories on mobile */}
+                <div className="mt-3 sm:mt-4 flex sm:flex-wrap gap-2 overflow-x-auto pb-1 scrollbar-hide">
+                  {categories.map((cat) => {
+                    const isActive = cat === activeCategory;
+                    return (
+                      <button
+                        key={cat}
+                        onClick={() => setActiveCategory(cat)}
+                        className={
+                          "px-4 sm:px-3 py-2.5 sm:py-1.5 min-h-touch whitespace-nowrap rounded-full text-xs font-medium transition " +
+                          (isActive
+                            ? "bg-emerald-500 text-slate-950 shadow-sm"
+                            : "bg-slate-800 text-slate-300 hover:bg-slate-700 active:bg-slate-600")
+                        }
+                      >
+                        {cat}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Product grid */}
+              <div className="flex-1 overflow-auto p-3 sm:p-4">
+                {filteredProducts.length === 0 ? (
+                  <div className="text-sm text-slate-400">
+                    Nincs találat erre:{" "}
+                    <span className="font-medium">{search}</span>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+                    {filteredProducts.map((product) => (
+                      <button
+                        key={product.id}
+                        onClick={() => addToCart(product)}
+                        className="group flex flex-col justify-between rounded-2xl bg-slate-900 border border-slate-800 px-4 py-4 min-h-touch sm:h-28 text-left hover:border-emerald-500/70 hover:bg-slate-900/80 active:bg-slate-800 transition"
+                      >
+                        <div>
+                          <div className="text-xs uppercase text-emerald-400/80 mb-1">
+                            {product.category}
+                          </div>
+                          <div className="text-base sm:text-sm font-medium group-hover:text-emerald-100">
+                            {product.name}
+                          </div>
+                        </div>
+                        <div className="flex items-center justify-between text-xs mt-3 sm:mt-2">
+                          <span className="text-slate-400">
+                            SKU: {product.sku}
+                          </span>
+                          <span className="text-base sm:text-sm font-semibold">
+                            {formatHuf(product.price)}
+                          </span>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Bottom: Desktop/Tablet Numpad + Payment buttons */}
+              <div className="hidden sm:block border-t border-slate-800 p-4 bg-slate-900/60">
+                <div className="flex gap-4">
+                  {/* 🔢 Numerikus billentyűzet */}
+                  <div className="flex-1 rounded-xl border border-slate-700 bg-slate-900/80 p-3">
+                    <div className="flex justify-between items-center mb-2">
+                      <div className="text-xs text-slate-400">
+                        Numerikus billentyűzet
+                      </div>
+                      <div className="text-xs text-slate-300">
+                        {selectedItemId
+                          ? "Kijelölt tétel mennyisége"
+                          : "Válassz egy tételt a kosárban"}
+                      </div>
+                    </div>
+                    <div className="mb-2 flex items-center justify-between">
+                      <div className="text-lg font-mono tracking-widest bg-slate-950 border border-slate-700 rounded-lg px-3 py-1 min-w-[80px] text-right">
+                        {keypadValue || "0"}
+                      </div>
+                      <button
+                        onClick={handleKeypadApply}
+                        disabled={!selectedItemId || !keypadValue}
+                        className="ml-3 text-xs px-3 py-2 min-h-touch rounded-lg bg-emerald-500 text-slate-950 font-semibold disabled:bg-slate-700 disabled:text-slate-400 hover:bg-emerald-400 transition"
+                      >
+                        Mennyiség beállítása
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2 text-sm">
+                      {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
+                        <button
+                          key={n}
+                          onClick={() => handleKeypadPress(n)}
+                          className="py-2 min-h-touch rounded-lg bg-slate-800 hover:bg-slate-700 active:bg-slate-600 transition"
+                        >
+                          {n}
+                        </button>
+                      ))}
+                      <button
+                        onClick={handleKeypadClear}
+                        className="py-2 min-h-touch rounded-lg bg-slate-800 hover:bg-slate-700 active:bg-slate-600 text-xs transition"
+                      >
+                        C
+                      </button>
+                      <button
+                        onClick={() => handleKeypadPress(0)}
+                        className="py-2 min-h-touch rounded-lg bg-slate-800 hover:bg-slate-700 active:bg-slate-600 transition"
+                      >
+                        0
+                      </button>
+                      <button
+                        onClick={handleKeypadBackspace}
+                        className="py-2 min-h-touch rounded-lg bg-slate-800 hover:bg-slate-700 active:bg-slate-600 text-xs transition"
+                      >
+                        ⌫
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Fizetési gombok */}
+                  <div className="flex flex-col gap-2 min-w-[180px]">
+                    <button
+                      onClick={() => handlePayment("cash")}
+                      className="rounded-xl bg-emerald-500 text-slate-950 text-sm font-semibold py-3 min-h-touch hover:bg-emerald-400 active:bg-emerald-300 disabled:bg-slate-600 disabled:text-slate-300 transition"
+                      disabled={!cart.length}
+                    >
+                      💵 Készpénz
+                    </button>
+                    <button
+  <style>
+    /* Hide scrollbar for horizontal category scroll */
+                      .scrollbar-hide::-webkit-scrollbar {
+                        display: none;
+    }
+
+                      .scrollbar-hide {
+                        -ms - overflow - style: none;
+                      scrollbar-width: none;
+    }
+
+                      /* Mobile modal slide-up animation */
+                      @keyframes slide-up {
+                        from {
+                        transform: translateY(100%);
+      }
+
+                      to {
+                        transform: translateY(0);
+      }
+    }
+
+                      .animate-slide-up {
+                        animation: slide-up 0.3s ease-out;
+    }
+                    </style>
+                  </body>
+
+                </html>

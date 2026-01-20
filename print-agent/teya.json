@@ -1,0 +1,6 @@
+{
+    "clientId": "YOUR_CLIENT_ID_HERE",
+    "clientSecret": "YOUR_CLIENT_SECRET_HERE",
+    "storeId": "YOUR_STORE_ID_HERE",
+    "terminalId": "YOUR_TERMINAL_ID_HERE"
+}

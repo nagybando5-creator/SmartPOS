@@ -1,0 +1,90 @@
+
+==================================================
+🖨️  GAZDA POS PRINT AGENT v2.3
+==================================================
+📍 URL: http://localhost:8080
+📍 Printer: "RONGTA 80mm Series Printer"
+📍 Share: "RONGTA_RAW"
+
+ℹ️  Az ekezeteket ASCII-ra konvertalja (a, e, o, u)
+
+✅ Nyomtato megtalálva!
+
+💡 Keszenpróbalj nyomtatni a webalkalmazásból!
+==================================================
+
+[POST] /print
+
+==================================================
+📥 PRINT REQUEST RECEIVED
+==================================================
+Body: {
+  "total": 1000,
+  "date": "2024-01-01",
+  "items": [
+    {
+      "name": "TEST ITEM",
+      "qty": 1,
+      "price": 1000
+    }
+  ]
+}...
+
+📄 Preparing print job...
+   Received data keys: [ 'total', 'date', 'items' ]
+📝 Generating receipt (Dynamic Layout)...
+   Temp file created: C:\gazda - pos +főképernyő + menedzsment\print-agent\receipt_1767601382500.bin
+   Trying: PowerShell RAW API (Priority)...
+   Trying PowerShell RAW API (ANSI Mode)...
+✅ Printed via PowerShell RAW API (ANSI)
+✅ Printed via PowerShell RAW API
+✅ Print job completed successfully
+[OPTIONS] /print
+[POST] /print
+
+==================================================
+📥 PRINT REQUEST RECEIVED
+==================================================
+Body: {
+  "items": [
+    {
+      "name": "Herbow folyékony mosószer fekete ruhákhoz-aloe 1000ml",
+      "qty": 1,
+      "price": 2300,
+      "retailPrice": 2300,
+      "unit": "db",
+      "vat": 27
+    }
+  ],
+  "total": 2300,
+  "discount": 0,
+  "payments": [
+    {
+      "method": "cash",
+      "amount": 2300,
+      "inputAmount": 5000,
+      "rounding": 0
+    }
+  ],
+  "cashier": "Bejelentkezett: Péter",
+  "date": "2026-01-05T08:24:17.248Z",
+  "orderNumber": "ORD-457248",
+  "settings": null,
+  "rounded...
+
+📄 Preparing print job...
+   Received data keys: [
+  'items',        'total',
+  'discount',     'payments',
+  'cashier',      'date',
+  'orderNumber',  'settings',
+  'roundedTotal', 'change',
+  'customer'
+]
+📝 Generating receipt (Dynamic Layout)...
+   Temp file created: C:\gazda - pos +főképernyő + menedzsment\print-agent\receipt_1767601457270.bin
+   Trying: PowerShell RAW API (Priority)...
+   Trying PowerShell RAW API (ANSI Mode)...
+✅ Printed via PowerShell RAW API (ANSI)
+✅ Printed via PowerShell RAW API
+✅ Print job completed successfully

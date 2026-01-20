@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="hu">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Partner Import - GAZDA POS</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 900px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #1a1a1a;
+            color: #e0e0e0;
+        }
+
+        h1 {
+            color: #4CAF50;
+        }
+
+        .upload-area {
+            border: 3px dashed #4CAF50;
+            border-radius: 10px;
+            padding: 40px;
+            text-align: center;
+            margin: 20px 0;
+            background: #2a2a2a;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .upload-area:hover {
+            background: #333;
+            border-color: #66bb6a;
+        }
+
+        .upload-area.dragover {
+            background: #333;
+            border-color: #66bb6a;
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        button {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            font-size: 14px;
+            cursor: pointer;
+            border-radius: 5px;
+            margin: 5px;
+        }
+
+        button:hover {
+            background: #45a049;
+        }
+
+        button.danger {
+            background: #f44336;
+        }
+
+        button.danger:hover {
+            background: #da190b;
+        }
+
+        button:disabled {
+            background: #666;
+            cursor: not-allowed;
+        }
+
+        .mapping-section {
+            display: none;
+            background: #2a2a2a;
+            padding: 20px;
+            border-radius: 5px;
+            margin: 20px 0;
+        }
+
+        .mapping-row {
+            display: grid;
+            grid-template-columns: 200px 250px 1fr;
+            gap: 15px;
+            align-items: center;
+            margin: 10px 0;
+            padding: 10px;
+            background: #1a1a1a;
+            border-radius: 5px;
+        }
+
+        .mapping-row label {
+            font-weight: bold;
+            color: #4CAF50;
+        }
+
+        select {
+            padding: 8px;
+            background: #333;
+            color: #e0e0e0;
+            border: 1px solid #555;
+            border-radius: 3px;
+            font-size: 14px;
+        }
+
+        .preview {
+            font-size: 12px;
+            color: #999;
+            font-style: italic;
+        }
+
+        #status {
+            margin-top: 20px;
+            padding: 15px;
+            background: #2a2a2a;
+            border-radius: 5px;
+            border-left: 4px solid #4CAF50;
+        }
+
+        .error {
+            border-left-color: #f44336 !important;
+            color: #f44336;
+        }
+
+        .success {
+            border-left-color: #4CAF50 !important;
+            color: #4CAF50;
+        }
+
+        pre {
+            background: #1a1a1a;
+            padding: 10px;
+            border-radius: 5px;
+            overflow-x: auto;
+            font-size: 11px;
+            max-height: 300px;
+        }
+
+        .info-box {
+            background: #2a2a2a;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 20px 0;
+            border-left: 4px solid #2196F3;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>🏢 Partner Import - CSV Feltöltő</h1>
+
+    <div class="info-box">
+        <p>📝 <strong>Használat:</strong></p>
+        <ul>
+            <li>Húzd ide a CSV fájlt, vagy kattints a területre</li>
+            <li>Az oszlopok automatikusan detektálódnak</li>
+            <li>Rendeld hozzá az oszlopokat a mezőkhöz</li>
+            <li>Importálás után használható az autocomplete!</li>
+        </ul>
+    </div>
+
+    <div class="upload-area" id="uploadArea" onclick="document.getElementById('fileInput').click()">
+        <h2>📁 CSV Fájl Feltöltése</h2>
+        <p>Kattints ide vagy húzd be a CSV fájlt</p>
+        <p style="font-size: 12px; color: #999;">Támogatott formátumok: .csv</p>
+        <input type="file" id="fileInput" accept=".csv">
+    </div>
+
+    <div class="mapping-section" id="mappingSection">
+        <h3>🔗 Oszlop Hozzárendelés</h3>
+        <p style="color: #999; font-size: 13px;">Válaszd ki melyik CSV oszlop melyik mezőhöz tartozik:</p>
+
+        <div class="mapping-row">
+            <label>Név *</label>
+            <select id="map_name"></select>
+            <span class="preview" id="preview_name"></span>
+        </div>
+
+        <div class="mapping-row">
+            <label>Adószám</label>
+            <select id="map_taxNumber"></select>
+            <span class="preview" id="preview_taxNumber"></span>
+        </div>
+
+        <div class="mapping-row">
+            <label>Irányítószám</label>
+            <select id="map_zip"></select>
+            <span class="preview" id="preview_zip"></span>
+        </div>
+
+        <div class="mapping-row">
+            <label>Város</label>
+            <select id="map_city"></select>
+            <span class="preview" id="preview_city"></span>
+        </div>
+
+        <div class="mapping-row">
+            <label>Cím</label>
+            <select id="map_address"></select>
+            <span class="preview" id="preview_address"></span>
+        </div>
+
+        <div class="mapping-row">
+            <label>Email</label>
+            <select id="map_email"></select>
+            <span class="preview" id="preview_email"></span>
+        </div>
+
+        <div style="margin-top: 20px;">
+            <button onclick="processImport()">✅ Importálás (feldolgozott sorok: <span id="rowCount">0</span>)</button>
+            <button onclick="resetUpload()">🔄 Új fájl</button>
+        </div>
+    </div>
+
+    <div>
+        <button onclick="viewPartners()">👁️ Partnerek megtekintése</button>
+        <button onclick="clearPartners()" class="danger">🗑️ Összes törlése</button>
+    </div>
+
+    <div id="status"></div>
+
+    <script>
+        let csvData = [];
+        let headers = [];
+
+        // File input handler
+        document.getElementById('fileInput').addEventListener('change', handleFile);
+
+        // Drag & drop handlers
+        const uploadArea = document.getElementById('uploadArea');
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const file = e.dataTransfer.files[0];
+            if (file && file.name.endsWith('.csv')) {
+                processFile(file);
+            } else {
+                alert('Kérlek csak CSV fájlt tölts fel!');
+            }
+        });
+
+        function handleFile(e) {
+            const file = e.target.files[0];
+            if (file) processFile(file);
+        }
+
+        function processFile(file) {
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                const text = e.target.result;
+                parseCSV(text);
+            };
+            reader.readAsText(file, 'UTF-8');
+        }
+
+        function parseCSV(text) {
+            const lines = text.split('\n').filter(line => line.trim());
+            if (lines.length < 2) {
+                alert('A CSV fájl túl rövid vagy üres!');
+                return;
+            }
+
+            // Parse header
+            headers = parseCSVLine(lines[0]);
+
+            // Parse data rows
+            csvData = [];
+            for (let i = 1; i < lines.length; i++) {
+                const values = parseCSVLine(lines[i]);
+                if (values.length > 0) {
+                    csvData.push(values);
+                }
+            }
+
+            document.getElementById('rowCount').textContent = csvData.length;
+            setupMapping();
+        }
+
+        function parseCSVLine(line) {
+            const result = [];
+            let current = '';
+            let inQuotes = false;
+
+            for (let i = 0; i < line.length; i++) {
+                const char = line[i];
+
+                if (char === '"') {
+                    inQuotes = !inQuotes;
+                } else if (char === ',' && !inQuotes) {
+                    result.push(current.trim());
+                    current = '';
+                } else {
+                    current += char;
+                }
+            }
+            result.push(current.trim());
+
+            return result.map(v => v.replace(/^"|"$/g, ''));
+        }
+
+        function setupMapping() {
+            const fields = ['name', 'taxNumber', 'zip', 'city', 'address', 'email'];
+            const autoMap = {
+                'partner neve': 'name',
+                'név': 'name',
+                'name': 'name',
+                'adószám': 'taxNumber',
+                'tax number': 'taxNumber',
+                'taxnumber': 'taxNumber',
+                'irányítószám': 'zip',
+                'zip': 'zip',
+                'postal code': 'zip',
+                'település': 'city',
+                'város': 'city',
+                'city': 'city',
+                'utca és házszám': 'address',
+                'cím': 'address',
+                'address': 'address',
+                'email cím': 'email',
+                'email': 'email'
+            };
+
+            fields.forEach(field => {
+                const select = document.getElementById(`map_${field}`);
+                select.innerHTML = '<option value="">-- Nincs hozzárendelve --</option>';
+
+                headers.forEach((header, idx) => {
+                    const option = document.createElement('option');
+                    option.value = idx;
+                    option.textContent = header || `Oszlop ${idx + 1}`;
+                    select.appendChild(option);
+
+                    // Auto-mapping
+                    const headerLower = header.toLowerCase();
+                    if (autoMap[headerLower] === field) {
+                        select.value = idx;
+                    }
+                });
+
+                // Update preview
+                select.addEventListener('change', () => updatePreview(field));
+                updatePreview(field);
+            });
+
+            document.getElementById('mappingSection').style.display = 'block';
+            document.getElementById('status').innerHTML = `
+                <div class="success">
+                    <h3>✅ CSV betöltve!</h3>
+                    <p><strong>Oszlopok:</strong> ${headers.length}</p>
+                    <p><strong>Sorok:</strong> ${csvData.length}</p>
+                    <p>👆 Ellenőrizd a hozzárendeléseket és kattints az Importálás gombra!</p>
+                </div>
+            `;
+        }
+
+        function updatePreview(field) {
+            const select = document.getElementById(`map_${field}`);
+            const preview = document.getElementById(`preview_${field}`);
+            const idx = select.value;
+
+            if (idx !== '' && csvData.length > 0) {
+                const sampleValue = csvData[0][idx] || '';
+                preview.textContent = `Példa: "${sampleValue.substring(0, 50)}${sampleValue.length > 50 ? '...' : ''}"`;
+            } else {
+                preview.textContent = '';
+            }
+        }
+
+        function processImport() {
+            const mapping = {
+                name: document.getElementById('map_name').value,
+                taxNumber: document.getElementById('map_taxNumber').value,
+                zip: document.getElementById('map_zip').value,
+                city: document.getElementById('map_city').value,
+                address: document.getElementById('map_address').value,
+                email: document.getElementById('map_email').value
+            };
+
+            if (!mapping.name) {
+                alert('A "Név" mező hozzárendelése kötelező!');
+                return;
+            }
+
+            const partners = [];
+            let imported = 0;
+            let skipped = 0;
+
+            csvData.forEach(row => {
+                const name = mapping.name !== '' ? row[mapping.name] : '';
+
+                if (!name || !name.trim()) {
+                    skipped++;
+                    return;
+                }
+
+                partners.push({
+                    name: name.trim(),
+                    taxNumber: mapping.taxNumber !== '' ? (row[mapping.taxNumber] || '').trim() : '',
+                    zip: mapping.zip !== '' ? (row[mapping.zip] || '').trim() : '',
+                    city: mapping.city !== '' ? (row[mapping.city] || '').trim() : '',
+                    address: mapping.address !== '' ? (row[mapping.address] || '').trim() : '',
+                    email: mapping.email !== '' ? (row[mapping.email] || '').trim() : '',
+                    createdAt: new Date().toISOString()
+                });
+                imported++;
+            });
+
+            // Save to localStorage
+            const existing = JSON.parse(localStorage.getItem('gazda-customers') || '[]');
+            // Merge new partners
+            const merged = [...existing, ...partners];
+            localStorage.setItem('gazda-customers', JSON.stringify(merged));
+
+            document.getElementById('status').innerHTML = `
+                <div class="success">
+                    <h3>🎉 Import sikeres!</h3>
+                    <p><strong>Importált partnerek:</strong> ${imported}</p>
+                    <p><strong>Kihagyott sorok:</strong> ${skipped}</p>
+                    <p><strong>Összes partner:</strong> ${merged.length}</p>
+                    <p><strong>Tárhely:</strong> localStorage (gazda-customers)</p>
+                    <div style="margin-top: 15px; padding: 15px; background: #3a3a3a; border-radius: 5px;">
+                        ✅ <strong>Kész!</strong> Most már használhatod az autocomplete funkciót a POS-ban!<br>
+                        💡 Zárd be ezt az ablakot és próbáld ki a számla kiállítást.
+                    </div>
+                </div>
+            `;
+        }
+
+        function resetUpload() {
+            csvData = [];
+            headers = [];
+            document.getElementById('fileInput').value = '';
+            document.getElementById('mappingSection').style.display = 'none';
+            document.getElementById('status').innerHTML = '';
+        }
+
+        function viewPartners() {
+            const partners = JSON.parse(localStorage.getItem('gazda-customers') || '[]');
+            const status = document.getElementById('status');
+
+            if (partners.length === 0) {
+                status.innerHTML = '<p class="error">❌ Nincs importált partner!</p>';
+                return;
+            }
+
+            status.innerHTML = `
+                <div class="success">
+                    <h3>📋 Mentett partnerek (${partners.length} db)</h3>
+                    <pre>${JSON.stringify(partners.slice(0, 3), null, 2)}
+
+...és még ${Math.max(0, partners.length - 3)} partner</pre>
+                </div>
+            `;
+        }
+
+        function clearPartners() {
+            if (!confirm('Biztosan törölni szeretnéd az összes partnert?')) return;
+
+            localStorage.removeItem('gazda-customers');
+            document.getElementById('status').innerHTML = '<p class="success">✅ Partnerek törölve!</p>';
+        }
+    </script>
+</body>
+
+</html>
